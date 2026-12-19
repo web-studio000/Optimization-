@@ -79,7 +79,8 @@
     </div>
   </div>
   <script type="module">
-    const cdn = ['https://jsdelivr.net', 'three@0.160.0/'].join('');
+     const cdn = ['https://', 'cdn.jsdelivr.net', '/npm/', 'three@0.160.0/'].join('');
+
     const THREE = await import(cdn + 'build/three.module.js');
     const { OrbitControls } = await import(cdn + 'examples/jsm/controls/OrbitControls.js');
     const { GLTFLoader } = await import(cdn + 'examples/jsm/loaders/GLTFLoader.js');
@@ -295,7 +296,7 @@
       const hidden = document.getElementById('panel-body').classList.toggle('hidden');
       e.target.textContent = hidden ? 'Развернуть' : 'Свернуть';
     };
-    document.getElementById('btn-upload').onclick = () => document.getElementById('file-input').click();
+    
     document.getElementById('file-input').onchange = (e) => {
       const file = e.target.files[0];
       if (!file) return;
