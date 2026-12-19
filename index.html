@@ -17,12 +17,19 @@
     .blue:disabled { background: #99bbff; }
     input[type=range] { width: 100%; margin-top: 6px; }
   </style>
+  <script>
+    const h = String.fromCharCode(104,116,116,112,115,58,47,47) + "https://unpkg.com";
+    const im = document.createElement("script");
+    im.type = "importmap";
+    im.textContent = JSON.stringify({ imports: { "three": h + "build/three.module.js", "three/addons/": h + "examples/jsm/" } });
+    document.head.appendChild(im);
+  </script>
 </head>
 <body>
   <div id="view"></div>
   <div class="ui">
     <div class="info">
-      <span id="st-status">Загрузка движка...</span>
+      <span id="st-status">Загрузка...</span>
       <span id="st-tris">0 тр. | 0 КБ</span>
     </div>
     <label for="f-in" class="blue">📂 Выбрать .GLB файл</label>
@@ -33,159 +40,154 @@
       <button class="btn on" id="b-t5">512px</button>
       <button class="btn" id="b-t2">256px</button>
     </div>
-    <div style="font-size:12px; margin-top:8px;">Сжатие сетки (без дыр): <b id="st-lvl">0</b></div>
+    <div style="font-size:12px; margin-top:8px;">Сжатие сетки: <b id="st-lvl">0</b></div>
     <input type="range" id="s-lvl" min="0" max="4" value="0" />
     <button class="blue" id="b-dl" style="margin-top:8px;" disabled>💾 Скачать .GLB</button>
   </div>
 
   <script type="module">
+    import * as THREE from 'three';
+    import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+    import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+    import { GLTFExporter } from 'three/addons/exporters/GLTFExporter.js';
+    import * as Utils from 'three/addons/utils/BufferGeometryUtils.js';
+
     const st = document.getElementById('st-status');
-    try {
-      const base = ['https://', 'unpkg.com', '/three@0.160.0'].join('');
-      const THREE = await import(base + '/build/three.module.js');
-      const { OrbitControls } = await import(base + '/examples/jsm/controls/OrbitControls.js');
-      const { GLTFLoader } = await import(base + '/examples/jsm/loaders/GLTFLoader.js');
-      const { GLTFExporter } = await import(base + '/examples/jsm/exporters/GLTFExporter.js');
-      const Utils = await import(base + '/examples/jsm/utils/BufferGeometryUtils.js');
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0xffffff);
+    const cam = new THREE.PerspectiveCamera(40, innerWidth / innerHeight, 0.1, 100);
+    cam.position.set(4.5, 2.2, 5.2);
+    const ren = new THREE.WebGLRenderer({ antialias: true });
+    ren.setSize(innerWidth, innerHeight);
+    ren.setPixelRatio(Math.min(devicePixelRatio, 2));
+    ren.toneMapping = THREE.ACESFilmicToneMapping;
+    document.getElementById('view').appendChild(ren.domElement);
 
-      const scene = new THREE.Scene();
-      scene.background = new THREE.Color(0xffffff);
-      const cam = new THREE.PerspectiveCamera(40, innerWidth / innerHeight, 0.1, 100);
-      cam.position.set(4.5, 2.2, 5.2);
-      const ren = new THREE.WebGLRenderer({ antialias: true });
-      ren.setSize(innerWidth, innerHeight);
-      ren.setPixelRatio(Math.min(devicePixelRatio, 2));
-      ren.toneMapping = THREE.ACESFilmicToneMapping;
-      document.getElementById('view').appendChild(ren.domElement);
+    const ctrl = new OrbitControls(cam, ren.domElement);
+    ctrl.target.set(0, 0.65, 0);
+    scene.add(new THREE.HemisphereLight(0xffffff, 0xcccccc, 1.5));
+    const dl = new THREE.DirectionalLight(0xffffff, 2);
+    dl.position.set(5, 8, 6);
+    scene.add(dl);
+    scene.add(new THREE.ArrowHelper(new THREE.Vector3(0, 0, 1), new THREE.Vector3(0, 0.02, 2.6), 0.7, 0x0055ff));
 
-      const ctrl = new OrbitControls(cam, ren.domElement);
-      ctrl.target.set(0, 0.65, 0);
-      scene.add(new THREE.HemisphereLight(0xffffff, 0xcccccc, 1.5));
-      const dl = new THREE.DirectionalLight(0xffffff, 2);
-      dl.position.set(5, 8, 6);
-      scene.add(dl);
-      scene.add(new THREE.ArrowHelper(new THREE.Vector3(0, 0, 1), new THREE.Vector3(0, 0.02, 2.6), 0.7, 0x0055ff));
+    let raw = null, root = null, wheels = [], spin = false, rot = 0, lvl = 0, tSize = 512;
+    st.textContent = 'Готов к работе!';
 
-      let raw = null, root = null, wheels = [], spin = false, rot = 0, lvl = 0, tSize = 512;
-      st.textContent = 'Готов к работе!';
+    const shrinkTex = (t) => {
+      if (!t || !t.image) return t;
+      const c = document.createElement('canvas');
+      const s = Math.min(1, tSize / Math.max(t.image.width || 512, t.image.height || 512));
+      c.width = Math.max(32, Math.round((t.image.width || 512) * s));
+      c.height = Math.max(32, Math.round((t.image.height || 512) * s));
+      c.getContext('2d').drawImage(t.image, 0, 0, c.width, c.height);
+      const nt = new THREE.CanvasTexture(c);
+      nt.flipY = t.flipY; nt.colorSpace = t.colorSpace;
+      return nt;
+    };
 
-      const shrinkTex = (t) => {
-        if (!t || !t.image) return t;
-        const c = document.createElement('canvas');
-        const s = Math.min(1, tSize / Math.max(t.image.width || 512, t.image.height || 512));
-        c.width = Math.max(32, Math.round((t.image.width || 512) * s));
-        c.height = Math.max(32, Math.round((t.image.height || 512) * s));
-        c.getContext('2d').drawImage(t.image, 0, 0, c.width, c.height);
-        const nt = new THREE.CanvasTexture(c);
-        nt.flipY = t.flipY; nt.colorSpace = t.colorSpace;
-        return nt;
+    const build = () => {
+      if (!raw) return;
+      if (root) scene.remove(root);
+      const cl = raw.clone(true);
+      cl.rotation.y = rot;
+      cl.updateMatrixWorld(true);
+      const b = new THREE.Box3().setFromObject(cl);
+      const sz = new THREE.Vector3(); b.getSize(sz);
+      cl.scale.multiplyScalar(4.85 / (Math.max(sz.x, sz.z) || 1));
+      cl.updateMatrixWorld(true);
+      const sb = new THREE.Box3().setFromObject(cl);
+      const ct = new THREE.Vector3(); sb.getCenter(ct);
+      cl.position.set(-ct.x, -sb.min.y, -ct.z);
+      cl.updateMatrixWorld(true);
+
+      root = new THREE.Group(); root.name = 'car_gta';
+      const body = new THREE.Group(); body.name = 'car_body'; root.add(body);
+      const wList = [], bList = [];
+
+      cl.traverse(o => {
+        if (!o.isMesh) return;
+        const mb = new THREE.Box3().setFromObject(o);
+        const mc = new THREE.Vector3(), ms = new THREE.Vector3();
+        mb.getCenter(mc); mb.getSize(ms);
+        const nm = (o.name + (o.parent ? o.parent.name : '')).toLowerCase();
+        if (/wheel|tire|rim|колес|диск/.test(nm) || (mc.y < 0.55 && Math.abs(mc.x) > 0.55 && ms.y > 0.35 && ms.y < 0.9)) wList.push({ o, mc });
+        else bList.push(o);
+      });
+
+      const tMap = new Map();
+      const fixM = (mat) => {
+        const m = (Array.isArray(mat) ? mat[0] : mat).clone();
+        if (m.map) {
+          if (!tMap.has(m.map.uuid)) tMap.set(m.map.uuid, shrinkTex(m.map));
+          m.map = tMap.get(m.map.uuid);
+        }
+        return m;
       };
 
-      const build = () => {
-        if (!raw) return;
-        if (root) scene.remove(root);
-        const cl = raw.clone(true);
-        cl.rotation.y = rot;
-        cl.updateMatrixWorld(true);
-        const b = new THREE.Box3().setFromObject(cl);
-        const sz = new THREE.Vector3(); b.getSize(sz);
-        cl.scale.multiplyScalar(4.85 / (Math.max(sz.x, sz.z) || 1));
-        cl.updateMatrixWorld(true);
-        const sb = new THREE.Box3().setFromObject(cl);
-        const ct = new THREE.Vector3(); sb.getCenter(ct);
-        cl.position.set(-ct.x, -sb.min.y, -ct.z);
-        cl.updateMatrixWorld(true);
+      const tol = [0.0001, 0.003, 0.007, 0.012, 0.018][lvl];
+      bList.forEach(o => {
+        let g = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone();
+        g.applyMatrix4(o.matrixWorld);
+        g = Utils.mergeVertices(g, tol);
+        g.computeVertexNormals();
+        body.add(new THREE.Mesh(g, fixM(o.material)));
+      });
 
-        root = new THREE.Group(); root.name = 'car_gta';
-        const body = new THREE.Group(); body.name = 'car_body'; root.add(body);
-        const wList = [], bList = [];
-
-        cl.traverse(o => {
-          if (!o.isMesh) return;
-          const mb = new THREE.Box3().setFromObject(o);
-          const mc = new THREE.Vector3(), ms = new THREE.Vector3();
-          mb.getCenter(mc); mb.getSize(ms);
-          const nm = (o.name + (o.parent ? o.parent.name : '')).toLowerCase();
-          if (/wheel|tire|rim|колес|диск/.test(nm) || (mc.y < 0.55 && Math.abs(mc.x) > 0.55 && ms.y > 0.35 && ms.y < 0.9)) wList.push({ o, mc });
-          else bList.push(o);
+      const quads = { wheel_fl: [], wheel_fr: [], wheel_rl: [], wheel_rr: [] };
+      wList.forEach(({ o, mc }) => quads[(mc.z >= 0 ? 'wheel_f' : 'wheel_r') + (mc.x >= 0 ? 'l' : 'r')].push(o));
+      wheels = [];
+      Object.entries(quads).forEach(([k, arr]) => {
+        if (!arr.length) return;
+        const wb = new THREE.Box3(); arr.forEach(x => wb.expandByObject(x));
+        const pv = new THREE.Vector3(); wb.getCenter(pv);
+        const wg = new THREE.Group(); wg.name = k; wg.position.copy(pv);
+        arr.forEach(x => {
+          let g = x.geometry.index ? x.geometry.toNonIndexed() : x.geometry.clone();
+          g.applyMatrix4(x.matrixWorld); g.translate(-pv.x, -pv.y, -pv.z);
+          g = Utils.mergeVertices(g, 0.0001); g.computeVertexNormals();
+          wg.add(new THREE.Mesh(g, fixM(x.material)));
         });
+        root.add(wg); wheels.push(wg);
+      });
 
-        const tMap = new Map();
-        const fixM = (mat) => {
-          const m = (Array.isArray(mat) ? mat[0] : mat).clone();
-          if (m.map) {
-            if (!tMap.has(m.map.uuid)) tMap.set(m.map.uuid, shrinkTex(m.map));
-            m.map = tMap.get(m.map.uuid);
-          }
-          return m;
-        };
+      scene.add(root);
+      let tris = 0;
+      root.traverse(o => { if (o.isMesh) tris += (o.geometry.index ? o.geometry.index.count : o.geometry.attributes.position.count) / 3; });
+      const kb = Math.round((tris * 26) / 1024 + tMap.size * (tSize === 512 ? 55 : 20) + 12);
+      document.getElementById('st-tris').textContent = `${Math.round(tris)} тр. | ~${kb} КБ`;
+      document.getElementById('st-w').textContent = wheels.length;
+      document.getElementById('b-dl').disabled = false;
+    };
 
-        const tol = [0.0001, 0.003, 0.007, 0.012, 0.018][lvl];
-        bList.forEach(o => {
-          let g = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone();
-          g.applyMatrix4(o.matrixWorld);
-          g = Utils.mergeVertices(g, tol);
-          g.computeVertexNormals();
-          body.add(new THREE.Mesh(g, fixM(o.material)));
-        });
+    document.getElementById('f-in').onchange = (e) => {
+      if (!e.target.files[0]) return;
+      st.textContent = 'Читаю модель...';
+      new GLTFLoader().load(URL.createObjectURL(e.target.files[0]), (g) => {
+        raw = g.scene; rot = 0; lvl = 0; document.getElementById('s-lvl').value = 0;
+        build(); st.textContent = 'Модель загружена!';
+      }, undefined, () => { st.textContent = 'Ошибка файла!'; });
+    };
 
-        const quads = { wheel_fl: [], wheel_fr: [], wheel_rl: [], wheel_rr: [] };
-        wList.forEach(({ o, mc }) => quads[(mc.z >= 0 ? 'wheel_f' : 'wheel_r') + (mc.x >= 0 ? 'l' : 'r')].push(o));
-        wheels = [];
-        Object.entries(quads).forEach(([k, arr]) => {
-          if (!arr.length) return;
-          const wb = new THREE.Box3(); arr.forEach(x => wb.expandByObject(x));
-          const pv = new THREE.Vector3(); wb.getCenter(pv);
-          const wg = new THREE.Group(); wg.name = k; wg.position.copy(pv);
-          arr.forEach(x => {
-            let g = x.geometry.index ? x.geometry.toNonIndexed() : x.geometry.clone();
-            g.applyMatrix4(x.matrixWorld); g.translate(-pv.x, -pv.y, -pv.z);
-            g = Utils.mergeVertices(g, 0.0001); g.computeVertexNormals();
-            wg.add(new THREE.Mesh(g, fixM(x.material)));
-          });
-          root.add(wg); wheels.push(wg);
-        });
+    document.getElementById('b-rot').onclick = () => { rot += Math.PI / 2; build(); };
+    document.getElementById('b-whl').onclick = (e) => { spin = !spin; e.target.classList.toggle('on', spin); };
+    document.getElementById('b-t5').onclick = (e) => { tSize = 512; e.target.classList.add('on'); document.getElementById('b-t2').classList.remove('on'); build(); };
+    document.getElementById('b-t2').onclick = (e) => { tSize = 256; e.target.classList.add('on'); document.getElementById('b-t5').classList.remove('on'); build(); };
+    document.getElementById('s-lvl').oninput = (e) => { lvl = +e.target.value; document.getElementById('st-lvl').textContent = lvl; build(); };
+    document.getElementById('b-dl').onclick = () => {
+      new GLTFExporter().parse(root, (res) => {
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(new Blob([res], { type: 'model/gltf-binary' }));
+        a.download = 'car_gta_ready.glb'; a.click();
+      }, undefined, { binary: true });
+    };
 
-        scene.add(root);
-        let tris = 0;
-        root.traverse(o => { if (o.isMesh) tris += (o.geometry.index ? o.geometry.index.count : o.geometry.attributes.position.count) / 3; });
-        const kb = Math.round((tris * 26) / 1024 + tMap.size * (tSize === 512 ? 55 : 20) + 12);
-        document.getElementById('st-tris').textContent = `${Math.round(tris)} тр. | ~${kb} КБ`;
-        document.getElementById('st-w').textContent = wheels.length;
-        document.getElementById('b-dl').disabled = false;
-      };
-
-      document.getElementById('f-in').onchange = (e) => {
-        if (!e.target.files[0]) return;
-        st.textContent = 'Читаю модель...';
-        new GLTFLoader().load(URL.createObjectURL(e.target.files[0]), (g) => {
-          raw = g.scene; rot = 0; lvl = 0; document.getElementById('s-lvl').value = 0;
-          build(); st.textContent = 'Модель загружена!';
-        }, undefined, (err) => { st.textContent = 'Ошибка файла!'; });
-      };
-
-      document.getElementById('b-rot').onclick = () => { rot += Math.PI / 2; build(); };
-      document.getElementById('b-whl').onclick = (e) => { spin = !spin; e.target.classList.toggle('on', spin); };
-      document.getElementById('b-t5').onclick = (e) => { tSize = 512; e.target.classList.add('on'); document.getElementById('b-t2').classList.remove('on'); build(); };
-      document.getElementById('b-t2').onclick = (e) => { tSize = 256; e.target.classList.add('on'); document.getElementById('b-t5').classList.remove('on'); build(); };
-      document.getElementById('s-lvl').oninput = (e) => { lvl = +e.target.value; document.getElementById('st-lvl').textContent = lvl; build(); };
-      document.getElementById('b-dl').onclick = () => {
-        new GLTFExporter().parse(root, (res) => {
-          const a = document.createElement('a');
-          a.href = URL.createObjectURL(new Blob([res], { type: 'model/gltf-binary' }));
-          a.download = 'car_gta_ready.glb'; a.click();
-        }, undefined, { binary: true });
-      };
-
-      const loop = () => {
-        requestAnimationFrame(loop);
-        if (spin) wheels.forEach(w => w.rotation.x += 0.06);
-        ctrl.update(); ren.render(scene, cam);
-      };
-      loop();
-    } catch (e) {
-      st.textContent = 'Ошибка сети: ' + e.message;
-    }
+    const loop = () => {
+      requestAnimationFrame(loop);
+      if (spin) wheels.forEach(w => w.rotation.x += 0.06);
+      ctrl.update(); ren.render(scene, cam);
+    };
+    loop();
   </script>
 </body>
 </html>
