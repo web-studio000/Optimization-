@@ -9,15 +9,27 @@ const ren = new THREE.WebGLRenderer({ antialias: true });
 ren.setSize(window.innerWidth, window.innerHeight);
 ren.setPixelRatio(Math.min(window.devicePixelRatio, 2));
 ren.toneMapping = THREE.ACESFilmicToneMapping;
+ren.toneMappingExposure = 1.25;
 document.getElementById("view").appendChild(ren.domElement);
+
+const pmrem = new THREE.PMREMGenerator(ren);
+const envScene = new THREE.Scene();
+envScene.background = new THREE.Color(0xdce4f0);
+const envTop = new THREE.Mesh(new THREE.PlaneGeometry(20, 20), new THREE.MeshBasicMaterial({ color: 0xffffff }));
+envTop.position.y = 6; envTop.rotation.x = Math.PI / 2;
+envScene.add(envTop);
+scene.environment = pmrem.fromScene(envScene).texture;
 
 const ctrl = new THREE.OrbitControls(cam, ren.domElement);
 ctrl.target.set(0, 0.65, 0);
 
-scene.add(new THREE.HemisphereLight(0xffffff, 0xcccccc, 1.5));
-const dl = new THREE.DirectionalLight(0xffffff, 2);
-dl.position.set(5, 8, 6);
-scene.add(dl);
+scene.add(new THREE.HemisphereLight(0xffffff, 0x8899aa, 1.8));
+const dl1 = new THREE.DirectionalLight(0xffffff, 2.5);
+dl1.position.set(5, 8, 6);
+scene.add(dl1);
+const dl2 = new THREE.DirectionalLight(0xeef6ff, 1.5);
+dl2.position.set(-6, 4, -5);
+scene.add(dl2);
 
 const arrow = new THREE.ArrowHelper(new THREE.Vector3(0, 0, 1), new THREE.Vector3(0, 0.02, 2.6), 0.7, 0x0055ff);
 scene.add(arrow);
@@ -29,29 +41,25 @@ document.getElementById("b-t2").classList.add("on");
 document.getElementById("b-t5").classList.remove("on");
 st.textContent = "Готов к работе!";
 
-// Безопасное прореживание полигонов без рваных дыр (Grid Decimation)
 function decimateSafe(geom, keepRatio) {
   let g = geom.index ? geom.toNonIndexed() : geom.clone();
-  g = THREE.BufferGeometryUtils.mergeVertices(g, 0.001);
+  g = THREE.BufferGeometryUtils.mergeVertices(g, 0.0005);
   if (keepRatio >= 0.99 || !g.index) {
     g.computeVertexNormals();
     return g;
   }
   const pos = g.attributes.position;
   const idx = g.index.array;
-  const triCount = idx.length / 3;
-  if (triCount < 400) {
+  if (idx.length / 3 < 250) {
     g.computeVertexNormals();
     return g;
   }
 
-  // Кластеризация вершин по адаптивной сетке для сохранения формы
   g.computeBoundingBox();
-  const box = g.boundingBox;
   const size = new THREE.Vector3();
-  box.getSize(size);
+  g.boundingBox.getSize(size);
   const maxDim = Math.max(size.x, size.y, size.z) || 1;
-  const step = maxDim * (1 - keepRatio) * 0.028;
+  const step = maxDim * (1 - keepRatio) * 0.055;
 
   const map = new Map();
   const remap = new Int32Array(pos.count);
@@ -93,10 +101,7 @@ function shrinkTex(t) {
   const c = document.createElement("canvas");
   c.width = Math.max(32, Math.round(w * s));
   c.height = Math.max(32, Math.round(h * s));
-  const ctx = c.getContext("2d");
-  ctx.fillStyle = "#111";
-  ctx.fillRect(0, 0, c.width, c.height);
-  ctx.drawImage(img, 0, 0, c.width, c.height);
+  c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
   const nt = new THREE.CanvasTexture(c);
   nt.flipY = t.flipY;
   nt.encoding = t.encoding;
@@ -144,10 +149,18 @@ function build() {
   const tMap = new Map();
   function fixM(mat) {
     const m = (Array.isArray(mat) ? mat[0] : mat).clone();
+    const nm = (m.name || "").toLowerCase();
+    if (/glass|window|стекл|окн/.test(nm) || (m.transparent && m.opacity < 0.85)) {
+      m.color.setHex(0x18222e);
+      m.transparent = true;
+      m.opacity = 0.68;
+      m.roughness = 0.1;
+      m.metalness = 0.8;
+    }
     ["map", "normalMap", "roughnessMap", "metalnessMap", "emissiveMap", "aoMap"].forEach((k) => {
       if (m[k]) {
         if (k !== "map" && k !== "emissiveMap") {
-          m[k] = null; // Удаляем тяжёлые карты нормалей/шероховатости для экономии веса
+          m[k] = null;
         } else {
           if (!tMap.has(m[k].uuid)) tMap.set(m[k].uuid, shrinkTex(m[k]));
           m[k] = tMap.get(m[k].uuid);
@@ -157,7 +170,7 @@ function build() {
     return m;
   }
 
-  const ratios = [1.0, 0.75, 0.52, 0.38, 0.25];
+  const ratios = [1.0, 0.72, 0.48, 0.34, 0.22];
   const ratio = ratios[lvl];
 
   bList.forEach((o) => {
@@ -189,7 +202,6 @@ function build() {
       let g = x.geometry.clone();
       g.applyMatrix4(x.matrixWorld);
       g.translate(-pv.x, -pv.y, -pv.z);
-      // Колёса сжимаем максимум на 25%, чтобы оставались круглыми
       g = decimateSafe(g, Math.max(0.75, ratio));
       wg.add(new THREE.Mesh(g, fixM(x.material)));
     });
@@ -265,4 +277,3 @@ window.addEventListener("resize", () => {
   cam.updateProjectionMatrix();
   ren.setSize(window.innerWidth, window.innerHeight);
 });
-
