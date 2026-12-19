@@ -51,8 +51,8 @@
   <script type="importmap">
     {
       "imports": {
-        "three": "https://unpkg.com",
-        "three/addons/": "https://unpkg.com"
+        "three": "https://jsdelivr.net",
+        "three/addons/": "https://jsdelivr.net"
       }
     }
   </script>
@@ -73,8 +73,11 @@
         <div>Найдено колёс: <div class="stat-val" id="stat-wheels">0 / 4</div></div>
       </div>
       <div class="btn-row" style="margin-bottom: 8px;">
-        <button class="primary" id="btn-upload" style="margin:0;">📂 Загрузить .GLB</button>
-        <input type="file" id="file-input" accept=".glb,.gltf" />
+             <button class="primary" id="btn-upload" style="margin:0;">📂 Загрузить .GLB</button>
+        <label for="file-input" style="display:block; width:100%; padding:11px; background:#0055ff; color:#fff; border-radius:10px; font-size:14px; font-weight:700; text-align:center; cursor:pointer;">📂 Загрузить .GLB</label>
+        <input type="file" id="file-input" accept=".glb,.gltf,model/gltf-binary,application/octet-stream" style="display:none;" />
+
+
       </div>
       <div class="group">
         <div class="label"><span>1. Ориентация и длина:</span><span id="len-val">4.85 м</span></div>
