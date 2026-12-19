@@ -3,373 +3,189 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>GLB Car Optimizer</title>
+  <title>GLB Optimizer</title>
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; font-family: sans-serif; }
     body { background: #fff; color: #111; overflow: hidden; width: 100vw; height: 100vh; }
-    #canvas-container { width: 100%; height: 100%; }
-    .panel {
-      position: absolute; top: 12px; left: 12px; right: 12px; max-width: 380px;
-      background: rgba(255,255,255,0.95); border: 1px solid #ddd; border-radius: 14px;
-      padding: 12px; box-shadow: 0 6px 20px rgba(0,0,0,0.08); z-index: 10;
-      max-height: 88vh; overflow-y: auto;
-    }
-    .header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
-    .title { font-weight: 700; font-size: 15px; }
-    .toggle-btn { background: #eee; border: none; border-radius: 8px; padding: 5px 10px; font-weight: 600; font-size: 13px; }
-    .stats { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; background: #f5f7fa; padding: 8px; border-radius: 10px; font-size: 12px; margin-bottom: 10px; }
-    .stat-val { font-weight: 700; color: #0055ff; font-size: 13px; }
-    .group { margin-bottom: 10px; border-top: 1px solid #eee; padding-top: 8px; }
-    .label { font-size: 12px; font-weight: 600; color: #444; margin-bottom: 5px; display: flex; justify-content: space-between; }
-    .btn-row { display: flex; gap: 6px; flex-wrap: wrap; }
-    button.act { flex: 1; min-width: 85px; padding: 8px; border: 1px solid #ddd; background: #fff; border-radius: 8px; font-size: 12px; font-weight: 600; }
-    button.act.active { background: #111; color: #fff; border-color: #111; }
-    .btn-blue { display: block; width: 100%; padding: 11px; background: #0055ff; color: #fff; border: none; border-radius: 10px; font-size: 14px; font-weight: 700; text-align: center; }
-    button.primary { width: 100%; padding: 11px; background: #0055ff; color: #fff; border: none; border-radius: 10px; font-size: 14px; font-weight: 700; margin-top: 4px; }
-    button.primary:disabled { background: #aac4ff; }
-    input[type="range"] { width: 100%; accent-color: #0055ff; }
-    .hidden { display: none; }
+    #view { width: 100%; height: 100%; }
+    .ui { position: absolute; top: 10px; left: 10px; right: 10px; max-width: 360px; background: rgba(255,255,255,0.95); border: 1px solid #ccc; border-radius: 12px; padding: 12px; z-index: 10; box-shadow: 0 4px 16px rgba(0,0,0,0.1); }
+    .row { display: flex; gap: 6px; margin-top: 8px; flex-wrap: wrap; }
+    .info { display: flex; justify-content: space-between; font-size: 12px; background: #f2f4f8; padding: 8px; border-radius: 8px; margin-bottom: 8px; font-weight: 700; }
+    .btn { flex: 1; padding: 9px; border: 1px solid #ccc; background: #fff; border-radius: 8px; font-size: 12px; font-weight: 600; text-align: center; }
+    .btn.on { background: #111; color: #fff; }
+    .blue { display: block; width: 100%; padding: 11px; background: #0055ff; color: #fff; border: none; border-radius: 8px; font-size: 14px; font-weight: 700; text-align: center; }
+    .blue:disabled { background: #99bbff; }
+    input[type=range] { width: 100%; margin-top: 6px; }
   </style>
 </head>
 <body>
-  <div id="canvas-container"></div>
-  <div class="panel">
-    <div class="header">
-      <span class="title">GLB Car Optimizer</span>
-      <button class="toggle-btn" id="btn-collapse">Свернуть</button>
+  <div id="view"></div>
+  <div class="ui">
+    <div class="info">
+      <span id="st-status">Загрузка движка...</span>
+      <span id="st-tris">0 тр. | 0 КБ</span>
     </div>
-    <div id="panel-body">
-      <div class="stats">
-        <div>Треугольники: <div class="stat-val" id="stat-tris">0</div></div>
-        <div>Прогноз веса: <div class="stat-val" id="stat-size">0 КБ</div></div>
-        <div>Меши (Draw Calls): <div class="stat-val" id="stat-meshes">0</div></div>
-        <div>Колёса: <div class="stat-val" id="stat-wheels">0 / 4</div></div>
-      </div>
-      <div style="margin-bottom: 8px;">
-        <label for="file-input" class="btn-blue" id="btn-upload">📂 Загрузить .GLB</label>
-        <input type="file" id="file-input" style="display:none;" />
-      </div>
-      <div class="group">
-        <div class="label"><span>1. Длина и поворот:</span><span id="len-val">4.85 м</span></div>
-        <input type="range" id="slider-len" min="3.8" max="5.8" step="0.05" value="4.85" />
-        <div class="btn-row" style="margin-top:6px;">
-          <button class="act" id="btn-rot-y">Поворот 90°</button>
-          <button class="act" id="btn-flip-z">Разворот 180°</button>
-          <button class="act" id="btn-test-wheels">Тест колёс</button>
-        </div>
-      </div>
-      <div class="group">
-        <div class="label"><span>2. Сжатие сетки (без дыр):</span><span id="weld-val">Выкл (Сток)</span></div>
-        <input type="range" id="slider-weld" min="0" max="5" step="1" value="0" />
-      </div>
-      <div class="group">
-        <div class="label"><span>3. Текстуры и лак:</span></div>
-        <div class="btn-row">
-          <button class="act active" id="btn-tex-512">512px</button>
-          <button class="act" id="btn-tex-256">256px</button>
-          <button class="act" id="btn-pbr">Авто-лак PBR</button>
-        </div>
-        <div class="btn-row" style="margin-top:6px; align-items:center;">
-          <span style="font-size:12px;">Цвет:</span>
-          <input type="color" id="color-picker" value="#11151c" style="width:36px;height:30px;border:none;" />
-          <button class="act" id="btn-apply-color">Перекрасить</button>
-        </div>
-      </div>
-      <button class="primary" id="btn-export" disabled>💾 Скачать готовый .GLB</button>
+    <label for="f-in" class="blue">📂 Выбрать .GLB файл</label>
+    <input type="file" id="f-in" style="display:none;" />
+    <div class="row">
+      <button class="btn" id="b-rot">Поворот 90°</button>
+      <button class="btn" id="b-whl">Колёса: <span id="st-w">0</span></button>
+      <button class="btn on" id="b-t5">512px</button>
+      <button class="btn" id="b-t2">256px</button>
     </div>
+    <div style="font-size:12px; margin-top:8px;">Сжатие сетки (без дыр): <b id="st-lvl">0</b></div>
+    <input type="range" id="s-lvl" min="0" max="4" value="0" />
+    <button class="blue" id="b-dl" style="margin-top:8px;" disabled>💾 Скачать .GLB</button>
   </div>
+
   <script type="module">
-     const cdn = ['https://', 'cdn.jsdelivr.net', '/npm/', 'three@0.160.0/'].join('');
+    const st = document.getElementById('st-status');
+    try {
+      const base = ['https://', 'unpkg.com', '/three@0.160.0'].join('');
+      const THREE = await import(base + '/build/three.module.js');
+      const { OrbitControls } = await import(base + '/examples/jsm/controls/OrbitControls.js');
+      const { GLTFLoader } = await import(base + '/examples/jsm/loaders/GLTFLoader.js');
+      const { GLTFExporter } = await import(base + '/examples/jsm/exporters/GLTFExporter.js');
+      const Utils = await import(base + '/examples/jsm/utils/BufferGeometryUtils.js');
 
-    const THREE = await import(cdn + 'build/three.module.js');
-    const { OrbitControls } = await import(cdn + 'examples/jsm/controls/OrbitControls.js');
-    const { GLTFLoader } = await import(cdn + 'examples/jsm/loaders/GLTFLoader.js');
-    const { GLTFExporter } = await import(cdn + 'examples/jsm/exporters/GLTFExporter.js');
-    const BufferGeometryUtils = await import(cdn + 'examples/jsm/utils/BufferGeometryUtils.js');
+      const scene = new THREE.Scene();
+      scene.background = new THREE.Color(0xffffff);
+      const cam = new THREE.PerspectiveCamera(40, innerWidth / innerHeight, 0.1, 100);
+      cam.position.set(4.5, 2.2, 5.2);
+      const ren = new THREE.WebGLRenderer({ antialias: true });
+      ren.setSize(innerWidth, innerHeight);
+      ren.setPixelRatio(Math.min(devicePixelRatio, 2));
+      ren.toneMapping = THREE.ACESFilmicToneMapping;
+      document.getElementById('view').appendChild(ren.domElement);
 
-    const container = document.getElementById('canvas-container');
-    const scene = new THREE.Scene();
-    scene.background = new THREE.Color(0xffffff);
-    const camera = new THREE.PerspectiveCamera(40, window.innerWidth / window.innerHeight, 0.1, 100);
-    camera.position.set(4.5, 2.2, 5.2);
-    const renderer = new THREE.WebGLRenderer({ antialias: true });
-    renderer.setSize(window.innerWidth, window.innerHeight);
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-    renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.1;
-    renderer.shadowMap.enabled = true;
-    container.appendChild(renderer.domElement);
+      const ctrl = new OrbitControls(cam, ren.domElement);
+      ctrl.target.set(0, 0.65, 0);
+      scene.add(new THREE.HemisphereLight(0xffffff, 0xcccccc, 1.5));
+      const dl = new THREE.DirectionalLight(0xffffff, 2);
+      dl.position.set(5, 8, 6);
+      scene.add(dl);
+      scene.add(new THREE.ArrowHelper(new THREE.Vector3(0, 0, 1), new THREE.Vector3(0, 0.02, 2.6), 0.7, 0x0055ff));
 
-    const controls = new OrbitControls(camera, renderer.domElement);
-    controls.target.set(0, 0.65, 0);
-    controls.enableDamping = true;
+      let raw = null, root = null, wheels = [], spin = false, rot = 0, lvl = 0, tSize = 512;
+      st.textContent = 'Готов к работе!';
 
-    scene.add(new THREE.HemisphereLight(0xffffff, 0xdde2ea, 1.3));
-    const dir1 = new THREE.DirectionalLight(0xffffff, 2.0);
-    dir1.position.set(5, 8, 6);
-    dir1.castShadow = true;
-    scene.add(dir1);
-    const dir2 = new THREE.DirectionalLight(0xeef4ff, 1.0);
-    dir2.position.set(-6, 4, -5);
-    scene.add(dir2);
-
-    const shadowPlane = new THREE.Mesh(new THREE.PlaneGeometry(15, 15), new THREE.ShadowMaterial({ opacity: 0.16 }));
-    shadowPlane.rotation.x = -Math.PI / 2;
-    shadowPlane.receiveShadow = true;
-    scene.add(shadowPlane);
-
-    const arrowHelper = new THREE.ArrowHelper(new THREE.Vector3(0, 0, 1), new THREE.Vector3(0, 0.02, 2.6), 0.7, 0x0055ff);
-    scene.add(arrowHelper);
-
-    let rawModel = null, processedRoot = null, wheelGroups = [], testWheelsActive = false, texSize = 512, weldLevel = 0, targetLength = 4.85, rotationY = 0;
-
-    function safeOptimizeGeometry(geom, level) {
-      let g = geom.index ? geom.toNonIndexed() : geom.clone();
-      if (level > 0) {
-        const tolerance = [0, 0.002, 0.005, 0.009, 0.014, 0.02][level];
-        g = BufferGeometryUtils.mergeVertices(g, tolerance);
-        if (g.index) {
-          const idx = g.index.array;
-          const newIdx = [];
-          for (let i = 0; i < idx.length; i += 3) {
-            if (idx[i] !== idx[i + 1] && idx[i + 1] !== idx[i + 2] && idx[i] !== idx[i + 2]) {
-              newIdx.push(idx[i], idx[i + 1], idx[i + 2]);
-            }
-          }
-          g.setIndex(newIdx);
-        }
-      } else {
-        g = BufferGeometryUtils.mergeVertices(g, 0.0001);
-      }
-      g.computeVertexNormals();
-      return g;
-    }
-
-    function compressTexture(tex, maxSize) {
-      if (!tex || !tex.image) return tex;
-      const img = tex.image;
-      const w = img.width || img.videoWidth || 512;
-      const h = img.height || img.videoHeight || 512;
-      const scale = Math.min(1, maxSize / Math.max(w, h));
-      const nw = Math.max(32, Math.round(w * scale));
-      const nh = Math.max(32, Math.round(h * scale));
-      const canvas = document.createElement('canvas');
-      canvas.width = nw;
-      canvas.height = nh;
-      const ctx = canvas.getContext('2d');
-      ctx.drawImage(img, 0, 0, nw, nh);
-      const newTex = new THREE.CanvasTexture(canvas);
-      newTex.flipY = tex.flipY;
-      newTex.colorSpace = tex.colorSpace;
-      newTex.wrapS = tex.wrapS;
-      newTex.wrapT = tex.wrapT;
-      newTex.repeat.copy(tex.repeat);
-      newTex.offset.copy(tex.offset);
-      newTex.needsUpdate = true;
-      return newTex;
-    }
-
-    function rebuildModel() {
-      if (!rawModel) return;
-      if (processedRoot) scene.remove(processedRoot);
-      const clone = rawModel.clone(true);
-      clone.rotation.y = rotationY;
-      clone.updateMatrixWorld(true);
-      const box = new THREE.Box3().setFromObject(clone);
-      const size = new THREE.Vector3();
-      box.getSize(size);
-      const maxDim = Math.max(size.x, size.z);
-      const scale = targetLength / (maxDim || 1);
-      clone.scale.multiplyScalar(scale);
-      clone.updateMatrixWorld(true);
-      const scaledBox = new THREE.Box3().setFromObject(clone);
-      const center = new THREE.Vector3();
-      scaledBox.getCenter(center);
-      clone.position.set(-center.x, -scaledBox.min.y, -center.z);
-      clone.updateMatrixWorld(true);
-      processedRoot = new THREE.Group();
-      processedRoot.name = 'car_optimized';
-      const bodyGroup = new THREE.Group();
-      bodyGroup.name = 'car_body';
-      processedRoot.add(bodyGroup);
-      const wheelCandidates = [];
-      const bodyMeshes = [];
-      clone.traverse((obj) => {
-        if (!obj.isMesh) return;
-        obj.castShadow = true;
-        obj.receiveShadow = true;
-        const nameStr = (obj.name + ' ' + (obj.parent ? obj.parent.name : '')).toLowerCase();
-        const mBox = new THREE.Box3().setFromObject(obj);
-        const mSize = new THREE.Vector3();
-        const mCenter = new THREE.Vector3();
-        mBox.getSize(mSize);
-        mBox.getCenter(mCenter);
-        const isWheelName = /wheel|tire|tyre|rim|колес|диск|шина/.test(nameStr);
-        const isWheelShape = mCenter.y < 0.55 && Math.abs(mCenter.x) > 0.55 && mSize.y > 0.35 && mSize.y < 0.9 && mSize.x < 0.5;
-        if (isWheelName || isWheelShape) {
-          wheelCandidates.push({ mesh: obj, center: mCenter });
-        } else {
-          bodyMeshes.push(obj);
-        }
-      });
-      const texCache = new Map();
-      const processMat = (mat) => {
-        const m = mat.clone();
-        ['map', 'roughnessMap', 'metalnessMap', 'normalMap', 'bumpMap', 'emissiveMap'].forEach((prop) => {
-          if (m[prop]) {
-            const key = m[prop].uuid + '_' + texSize;
-            if (!texCache.has(key)) {
-              const targetS = (prop === 'map' || prop === 'emissiveMap') ? texSize : Math.min(256, texSize);
-              texCache.set(key, compressTexture(m[prop], targetS));
-            }
-            m[prop] = texCache.get(key);
-          }
-        });
-        return m;
+      const shrinkTex = (t) => {
+        if (!t || !t.image) return t;
+        const c = document.createElement('canvas');
+        const s = Math.min(1, tSize / Math.max(t.image.width || 512, t.image.height || 512));
+        c.width = Math.max(32, Math.round((t.image.width || 512) * s));
+        c.height = Math.max(32, Math.round((t.image.height || 512) * s));
+        c.getContext('2d').drawImage(t.image, 0, 0, c.width, c.height);
+        const nt = new THREE.CanvasTexture(c);
+        nt.flipY = t.flipY; nt.colorSpace = t.colorSpace;
+        return nt;
       };
-      bodyMeshes.forEach((m) => {
-        let g = m.geometry.clone();
-        g.applyMatrix4(m.matrixWorld);
-        g = safeOptimizeGeometry(g, weldLevel);
-        const mat = Array.isArray(m.material) ? m.material[0] : m.material;
-        const cleanMesh = new THREE.Mesh(g, processMat(mat));
-        cleanMesh.name = m.name || 'body_part';
-        cleanMesh.castShadow = true;
-        cleanMesh.receiveShadow = true;
-        bodyGroup.add(cleanMesh);
-      });
-      const quadrants = { wheel_fl: [], wheel_fr: [], wheel_rl: [], wheel_rr: [] };
-      wheelCandidates.forEach(({ mesh, center }) => {
-        const isFront = center.z >= 0;
-        const isLeft = center.x >= 0;
-        const key = isFront ? (isLeft ? 'wheel_fl' : 'wheel_fr') : (isLeft ? 'wheel_rl' : 'wheel_rr');
-        quadrants[key].push(mesh);
-      });
-      wheelGroups = [];
-      Object.entries(quadrants).forEach(([wName, meshes]) => {
-        if (meshes.length === 0) return;
-        const wBox = new THREE.Box3();
-        meshes.forEach(m => wBox.expandByObject(m));
-        const pivot = new THREE.Vector3();
-        wBox.getCenter(pivot);
-        const wGroup = new THREE.Group();
-        wGroup.name = wName;
-        wGroup.position.copy(pivot);
-        meshes.forEach((m) => {
-          let g = m.geometry.clone();
-          g.applyMatrix4(m.matrixWorld);
-          g.translate(-pivot.x, -pivot.y, -pivot.z);
-          g = safeOptimizeGeometry(g, Math.min(1, weldLevel));
-          const mat = Array.isArray(m.material) ? m.material[0] : m.material;
-          const wMesh = new THREE.Mesh(g, processMat(mat));
-          wMesh.castShadow = true;
-          wGroup.add(wMesh);
+
+      const build = () => {
+        if (!raw) return;
+        if (root) scene.remove(root);
+        const cl = raw.clone(true);
+        cl.rotation.y = rot;
+        cl.updateMatrixWorld(true);
+        const b = new THREE.Box3().setFromObject(cl);
+        const sz = new THREE.Vector3(); b.getSize(sz);
+        cl.scale.multiplyScalar(4.85 / (Math.max(sz.x, sz.z) || 1));
+        cl.updateMatrixWorld(true);
+        const sb = new THREE.Box3().setFromObject(cl);
+        const ct = new THREE.Vector3(); sb.getCenter(ct);
+        cl.position.set(-ct.x, -sb.min.y, -ct.z);
+        cl.updateMatrixWorld(true);
+
+        root = new THREE.Group(); root.name = 'car_gta';
+        const body = new THREE.Group(); body.name = 'car_body'; root.add(body);
+        const wList = [], bList = [];
+
+        cl.traverse(o => {
+          if (!o.isMesh) return;
+          const mb = new THREE.Box3().setFromObject(o);
+          const mc = new THREE.Vector3(), ms = new THREE.Vector3();
+          mb.getCenter(mc); mb.getSize(ms);
+          const nm = (o.name + (o.parent ? o.parent.name : '')).toLowerCase();
+          if (/wheel|tire|rim|колес|диск/.test(nm) || (mc.y < 0.55 && Math.abs(mc.x) > 0.55 && ms.y > 0.35 && ms.y < 0.9)) wList.push({ o, mc });
+          else bList.push(o);
         });
-        processedRoot.add(wGroup);
-        wheelGroups.push(wGroup);
-      });
-      scene.add(processedRoot);
-      updateStats();
-    }
 
-    function updateStats() {
-      let tris = 0, meshes = 0;
-      const uniqueTex = new Set();
-      processedRoot.traverse((o) => {
-        if (o.isMesh) {
-          meshes++;
-          const g = o.geometry;
-          tris += g.index ? g.index.count / 3 : g.attributes.position.count / 3;
-          const m = o.material;
-          if (m && m.map && m.map.image) uniqueTex.add(m.map.image);
-        }
-      });
-      const estKB = Math.round((tris * 28) / 1024 + uniqueTex.size * (texSize === 512 ? 65 : 22) + 15);
-      document.getElementById('stat-tris').textContent = Math.round(tris).toLocaleString('ru-RU');
-      document.getElementById('stat-size').textContent = `~${estKB} КБ`;
-      document.getElementById('stat-meshes').textContent = meshes;
-      document.getElementById('stat-wheels').textContent = `${wheelGroups.length} / 4`;
-      document.getElementById('btn-export').disabled = false;
-    }
+        const tMap = new Map();
+        const fixM = (mat) => {
+          const m = (Array.isArray(mat) ? mat[0] : mat).clone();
+          if (m.map) {
+            if (!tMap.has(m.map.uuid)) tMap.set(m.map.uuid, shrinkTex(m.map));
+            m.map = tMap.get(m.map.uuid);
+          }
+          return m;
+        };
 
-    document.getElementById('btn-collapse').onclick = (e) => {
-      const hidden = document.getElementById('panel-body').classList.toggle('hidden');
-      e.target.textContent = hidden ? 'Развернуть' : 'Свернуть';
-    };
-    
-    document.getElementById('file-input').onchange = (e) => {
-      const file = e.target.files[0];
-      if (!file) return;
-      new GLTFLoader().load(URL.createObjectURL(file), (gltf) => {
-        rawModel = gltf.scene; rotationY = 0; weldLevel = 0;
-        document.getElementById('slider-weld').value = 0;
-        document.getElementById('weld-val').textContent = 'Выкл (Сток)';
-        rebuildModel();
-      });
-    };
-    document.getElementById('slider-len').oninput = (e) => {
-      targetLength = parseFloat(e.target.value);
-      document.getElementById('len-val').textContent = targetLength.toFixed(2) + ' м';
-      rebuildModel();
-    };
-    document.getElementById('btn-rot-y').onclick = () => { rotationY += Math.PI / 2; rebuildModel(); };
-    document.getElementById('btn-flip-z').onclick = () => { rotationY += Math.PI; rebuildModel(); };
-    document.getElementById('btn-test-wheels').onclick = (e) => {
-      testWheelsActive = !testWheelsActive;
-      e.target.classList.toggle('active', testWheelsActive);
-    };
-    document.getElementById('slider-weld').oninput = (e) => {
-      weldLevel = parseInt(e.target.value);
-      const labels = ['Выкл (Сток)', 'Лёгкое (1)', 'Среднее (2)', 'Оптимально (3)', 'Сильное (4)', 'Макс (5)'];
-      document.getElementById('weld-val').textContent = labels[weldLevel];
-      rebuildModel();
-    };
-    document.getElementById('btn-tex-512').onclick = (e) => {
-      texSize = 512; e.target.classList.add('active');
-      document.getElementById('btn-tex-256').classList.remove('active'); rebuildModel();
-    };
-    document.getElementById('btn-tex-256').onclick = (e) => {
-      texSize = 256; e.target.classList.add('active');
-      document.getElementById('btn-tex-512').classList.remove('active'); rebuildModel();
-    };
-    document.getElementById('btn-pbr').onclick = () => {
-      if (!processedRoot) return;
-      processedRoot.traverse((o) => {
-        if (!o.isMesh) return;
-        const m = o.material, n = (o.name + ' ' + m.name).toLowerCase();
-        if (/glass|window|стекл|окн/.test(n) || m.transparent) {
-          m.transparent = true; m.opacity = 0.45; m.roughness = 0.08; m.metalness = 0.85;
-        } else if (/body|paint|кузов|car/.test(n)) { m.roughness = 0.18; m.metalness = 0.75; }
-        m.needsUpdate = true;
-      });
-    };
-    document.getElementById('btn-apply-color').onclick = () => {
-      if (!processedRoot) return;
-      const hex = document.getElementById('color-picker').value;
-      processedRoot.traverse((o) => {
-        if (!o.isMesh || o.parent.name.startsWith('wheel_')) return;
-        const m = o.material, n = (o.name + ' ' + m.name).toLowerCase();
-        if (/body|paint|кузов|hood|door|fender/.test(n)) { m.color.set(hex); m.needsUpdate = true; }
-      });
-    };
-    document.getElementById('btn-export').onclick = () => {
-      if (!processedRoot) return;
-      new GLTFExporter().parse(processedRoot, (gltf) => {
-        const link = document.createElement('a');
-        link.href = URL.createObjectURL(new Blob([gltf], { type: 'model/gltf-binary' }));
-        link.download = 'car_gta_ready.glb'; link.click();
-      }, (err) => console.error(err), { binary: true });
-    };
-    function animate() {
-      requestAnimationFrame(animate);
-      if (testWheelsActive) wheelGroups.forEach((wg) => { wg.rotation.x += 0.06; });
-      controls.update(); renderer.render(scene, camera);
+        const tol = [0.0001, 0.003, 0.007, 0.012, 0.018][lvl];
+        bList.forEach(o => {
+          let g = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone();
+          g.applyMatrix4(o.matrixWorld);
+          g = Utils.mergeVertices(g, tol);
+          g.computeVertexNormals();
+          body.add(new THREE.Mesh(g, fixM(o.material)));
+        });
+
+        const quads = { wheel_fl: [], wheel_fr: [], wheel_rl: [], wheel_rr: [] };
+        wList.forEach(({ o, mc }) => quads[(mc.z >= 0 ? 'wheel_f' : 'wheel_r') + (mc.x >= 0 ? 'l' : 'r')].push(o));
+        wheels = [];
+        Object.entries(quads).forEach(([k, arr]) => {
+          if (!arr.length) return;
+          const wb = new THREE.Box3(); arr.forEach(x => wb.expandByObject(x));
+          const pv = new THREE.Vector3(); wb.getCenter(pv);
+          const wg = new THREE.Group(); wg.name = k; wg.position.copy(pv);
+          arr.forEach(x => {
+            let g = x.geometry.index ? x.geometry.toNonIndexed() : x.geometry.clone();
+            g.applyMatrix4(x.matrixWorld); g.translate(-pv.x, -pv.y, -pv.z);
+            g = Utils.mergeVertices(g, 0.0001); g.computeVertexNormals();
+            wg.add(new THREE.Mesh(g, fixM(x.material)));
+          });
+          root.add(wg); wheels.push(wg);
+        });
+
+        scene.add(root);
+        let tris = 0;
+        root.traverse(o => { if (o.isMesh) tris += (o.geometry.index ? o.geometry.index.count : o.geometry.attributes.position.count) / 3; });
+        const kb = Math.round((tris * 26) / 1024 + tMap.size * (tSize === 512 ? 55 : 20) + 12);
+        document.getElementById('st-tris').textContent = `${Math.round(tris)} тр. | ~${kb} КБ`;
+        document.getElementById('st-w').textContent = wheels.length;
+        document.getElementById('b-dl').disabled = false;
+      };
+
+      document.getElementById('f-in').onchange = (e) => {
+        if (!e.target.files[0]) return;
+        st.textContent = 'Читаю модель...';
+        new GLTFLoader().load(URL.createObjectURL(e.target.files[0]), (g) => {
+          raw = g.scene; rot = 0; lvl = 0; document.getElementById('s-lvl').value = 0;
+          build(); st.textContent = 'Модель загружена!';
+        }, undefined, (err) => { st.textContent = 'Ошибка файла!'; });
+      };
+
+      document.getElementById('b-rot').onclick = () => { rot += Math.PI / 2; build(); };
+      document.getElementById('b-whl').onclick = (e) => { spin = !spin; e.target.classList.toggle('on', spin); };
+      document.getElementById('b-t5').onclick = (e) => { tSize = 512; e.target.classList.add('on'); document.getElementById('b-t2').classList.remove('on'); build(); };
+      document.getElementById('b-t2').onclick = (e) => { tSize = 256; e.target.classList.add('on'); document.getElementById('b-t5').classList.remove('on'); build(); };
+      document.getElementById('s-lvl').oninput = (e) => { lvl = +e.target.value; document.getElementById('st-lvl').textContent = lvl; build(); };
+      document.getElementById('b-dl').onclick = () => {
+        new GLTFExporter().parse(root, (res) => {
+          const a = document.createElement('a');
+          a.href = URL.createObjectURL(new Blob([res], { type: 'model/gltf-binary' }));
+          a.download = 'car_gta_ready.glb'; a.click();
+        }, undefined, { binary: true });
+      };
+
+      const loop = () => {
+        requestAnimationFrame(loop);
+        if (spin) wheels.forEach(w => w.rotation.x += 0.06);
+        ctrl.update(); ren.render(scene, cam);
+      };
+      loop();
+    } catch (e) {
+      st.textContent = 'Ошибка сети: ' + e.message;
     }
-    animate();
-    window.addEventListener('resize', () => {
-      camera.aspect = window.innerWidth / window.innerHeight;
-      camera.updateProjectionMatrix(); renderer.setSize(window.innerWidth, window.innerHeight);
-    });
   </script>
 </body>
 </html>
