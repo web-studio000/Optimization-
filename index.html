@@ -3,106 +3,75 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>GLB Car Optimizer — GTA Mobile</title>
+  <title>GLB Car Optimizer</title>
   <style>
-    * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
-    body { background: #ffffff; color: #111; overflow: hidden; width: 100vw; height: 100vh; }
-    #canvas-container { width: 100%; height: 100%; position: relative; }
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: sans-serif; }
+    body { background: #fff; color: #111; overflow: hidden; width: 100vw; height: 100vh; }
+    #canvas-container { width: 100%; height: 100%; }
     .panel {
       position: absolute; top: 12px; left: 12px; right: 12px; max-width: 380px;
-      background: rgba(255, 255, 255, 0.94); backdrop-filter: blur(8px);
-      border: 1px solid #e0e0e0; border-radius: 14px; padding: 12px 14px;
-      box-shadow: 0 8px 24px rgba(0,0,0,0.08); z-index: 10;
+      background: rgba(255,255,255,0.95); border: 1px solid #ddd; border-radius: 14px;
+      padding: 12px; box-shadow: 0 6px 20px rgba(0,0,0,0.08); z-index: 10;
       max-height: 88vh; overflow-y: auto;
     }
     .header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
     .title { font-weight: 700; font-size: 15px; }
-    .toggle-btn {
-      background: #f0f0f0; border: none; border-radius: 8px; padding: 4px 10px;
-      font-weight: 600; font-size: 13px; cursor: pointer;
-    }
-    .stats {
-      display: grid; grid-template-columns: 1fr 1fr; gap: 6px;
-      background: #f7f8fa; padding: 8px 10px; border-radius: 10px;
-      font-size: 12px; margin-bottom: 10px;
-    }
+    .toggle-btn { background: #eee; border: none; border-radius: 8px; padding: 5px 10px; font-weight: 600; font-size: 13px; }
+    .stats { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; background: #f5f7fa; padding: 8px; border-radius: 10px; font-size: 12px; margin-bottom: 10px; }
     .stat-val { font-weight: 700; color: #0055ff; font-size: 13px; }
     .group { margin-bottom: 10px; border-top: 1px solid #eee; padding-top: 8px; }
     .label { font-size: 12px; font-weight: 600; color: #444; margin-bottom: 5px; display: flex; justify-content: space-between; }
     .btn-row { display: flex; gap: 6px; flex-wrap: wrap; }
-    button.act {
-      flex: 1; min-width: 90px; padding: 8px 10px; border: 1px solid #ddd;
-      background: #fff; border-radius: 8px; font-size: 12px; font-weight: 600;
-      cursor: pointer; transition: 0.15s;
-    }
-    button.act:active { transform: scale(0.97); }
+    button.act { flex: 1; min-width: 85px; padding: 8px; border: 1px solid #ddd; background: #fff; border-radius: 8px; font-size: 12px; font-weight: 600; }
     button.act.active { background: #111; color: #fff; border-color: #111; }
-    button.primary {
-      width: 100%; padding: 11px; background: #0055ff; color: #fff;
-      border: none; border-radius: 10px; font-size: 14px; font-weight: 700;
-      cursor: pointer; margin-top: 4px;
-    }
+    .btn-blue { display: block; width: 100%; padding: 11px; background: #0055ff; color: #fff; border: none; border-radius: 10px; font-size: 14px; font-weight: 700; text-align: center; }
+    button.primary { width: 100%; padding: 11px; background: #0055ff; color: #fff; border: none; border-radius: 10px; font-size: 14px; font-weight: 700; margin-top: 4px; }
     button.primary:disabled { background: #aac4ff; }
     input[type="range"] { width: 100%; accent-color: #0055ff; }
-    input[type="color"] { width: 36px; height: 30px; border: none; background: none; cursor: pointer; }
     .hidden { display: none; }
-    #file-input { display: none; }
   </style>
-  <script type="importmap">
-    {
-      "imports": {
-        "three": "https://jsdelivr.net",
-        "three/addons/": "https://jsdelivr.net"
-      }
-    }
-  </script>
-
 </head>
 <body>
   <div id="canvas-container"></div>
   <div class="panel">
     <div class="header">
-      <span class="title">GLB Car Optimizer (GTA)</span>
+      <span class="title">GLB Car Optimizer</span>
       <button class="toggle-btn" id="btn-collapse">Свернуть</button>
     </div>
     <div id="panel-body">
       <div class="stats">
         <div>Треугольники: <div class="stat-val" id="stat-tris">0</div></div>
         <div>Прогноз веса: <div class="stat-val" id="stat-size">0 КБ</div></div>
-        <div>Draw Calls (меши): <div class="stat-val" id="stat-meshes">0</div></div>
-        <div>Найдено колёс: <div class="stat-val" id="stat-wheels">0 / 4</div></div>
+        <div>Меши (Draw Calls): <div class="stat-val" id="stat-meshes">0</div></div>
+        <div>Колёса: <div class="stat-val" id="stat-wheels">0 / 4</div></div>
       </div>
-      <div class="btn-row" style="margin-bottom: 8px;">
-             <button class="primary" id="btn-upload" style="margin:0;">📂 Загрузить .GLB</button>
-        <label for="file-input" style="display:block; width:100%; padding:11px; background:#0055ff; color:#fff; border-radius:10px; font-size:14px; font-weight:700; text-align:center; cursor:pointer;">📂 Загрузить .GLB</label>
-        <input type="file" id="file-input" accept=".glb,.gltf,model/gltf-binary,application/octet-stream" style="display:none;" />
-
-
+      <div style="margin-bottom: 8px;">
+        <label for="file-input" class="btn-blue" id="btn-upload">📂 Загрузить .GLB</label>
+        <input type="file" id="file-input" style="display:none;" />
       </div>
       <div class="group">
-        <div class="label"><span>1. Ориентация и длина:</span><span id="len-val">4.85 м</span></div>
+        <div class="label"><span>1. Длина и поворот:</span><span id="len-val">4.85 м</span></div>
         <input type="range" id="slider-len" min="3.8" max="5.8" step="0.05" value="4.85" />
         <div class="btn-row" style="margin-top:6px;">
           <button class="act" id="btn-rot-y">Поворот 90°</button>
-          <button class="act" id="btn-flip-z">Развернуть 180°</button>
+          <button class="act" id="btn-flip-z">Разворот 180°</button>
           <button class="act" id="btn-test-wheels">Тест колёс</button>
         </div>
       </div>
       <div class="group">
-        <div class="label"><span>2. Безопасное сжатие сетки (без дыр):</span><span id="weld-val">Выкл (Сток)</span></div>
+        <div class="label"><span>2. Сжатие сетки (без дыр):</span><span id="weld-val">Выкл (Сток)</span></div>
         <input type="range" id="slider-weld" min="0" max="5" step="1" value="0" />
-        <div style="font-size:11px; color:#666; margin-top:2px;">Склеивает лишние вершины кузова, не трогая колёса</div>
       </div>
       <div class="group">
-        <div class="label"><span>3. Сжатие текстур и PBR:</span></div>
+        <div class="label"><span>3. Текстуры и лак:</span></div>
         <div class="btn-row">
-          <button class="act active" id="btn-tex-512">Текстуры 512px</button>
-          <button class="act" id="btn-tex-256">Текстуры 256px</button>
+          <button class="act active" id="btn-tex-512">512px</button>
+          <button class="act" id="btn-tex-256">256px</button>
           <button class="act" id="btn-pbr">Авто-лак PBR</button>
         </div>
         <div class="btn-row" style="margin-top:6px; align-items:center;">
-          <span style="font-size:12px;">Цвет кузова:</span>
-          <input type="color" id="color-picker" value="#11151c" />
+          <span style="font-size:12px;">Цвет:</span>
+          <input type="color" id="color-picker" value="#11151c" style="width:36px;height:30px;border:none;" />
           <button class="act" id="btn-apply-color">Перекрасить</button>
         </div>
       </div>
@@ -110,49 +79,40 @@
     </div>
   </div>
   <script type="module">
-    import * as THREE from 'three';
-    import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-    import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-    import { GLTFExporter } from 'three/addons/exporters/GLTFExporter.js';
-    import * as BufferGeometryUtils from 'three/addons/utils/BufferGeometryUtils.js';
+    const cdn = ['https://jsdelivr.net', 'three@0.160.0/'].join('');
+    const THREE = await import(cdn + 'build/three.module.js');
+    const { OrbitControls } = await import(cdn + 'examples/jsm/controls/OrbitControls.js');
+    const { GLTFLoader } = await import(cdn + 'examples/jsm/loaders/GLTFLoader.js');
+    const { GLTFExporter } = await import(cdn + 'examples/jsm/exporters/GLTFExporter.js');
+    const BufferGeometryUtils = await import(cdn + 'examples/jsm/utils/BufferGeometryUtils.js');
 
     const container = document.getElementById('canvas-container');
     const scene = new THREE.Scene();
     scene.background = new THREE.Color(0xffffff);
-
     const camera = new THREE.PerspectiveCamera(40, window.innerWidth / window.innerHeight, 0.1, 100);
     camera.position.set(4.5, 2.2, 5.2);
-
     const renderer = new THREE.WebGLRenderer({ antialias: true });
     renderer.setSize(window.innerWidth, window.innerHeight);
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 1.1;
     renderer.shadowMap.enabled = true;
-    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     container.appendChild(renderer.domElement);
 
     const controls = new OrbitControls(camera, renderer.domElement);
     controls.target.set(0, 0.65, 0);
     controls.enableDamping = true;
 
-    const hemi = new THREE.HemisphereLight(0xffffff, 0xdde2ea, 1.3);
-    scene.add(hemi);
-
+    scene.add(new THREE.HemisphereLight(0xffffff, 0xdde2ea, 1.3));
     const dir1 = new THREE.DirectionalLight(0xffffff, 2.0);
     dir1.position.set(5, 8, 6);
     dir1.castShadow = true;
-    dir1.shadow.mapSize.set(1024, 1024);
     scene.add(dir1);
-
     const dir2 = new THREE.DirectionalLight(0xeef4ff, 1.0);
     dir2.position.set(-6, 4, -5);
     scene.add(dir2);
 
-    const shadowPlane = new THREE.Mesh(
-      new THREE.PlaneGeometry(15, 15),
-      new THREE.ShadowMaterial({ opacity: 0.16 })
-    );
+    const shadowPlane = new THREE.Mesh(new THREE.PlaneGeometry(15, 15), new THREE.ShadowMaterial({ opacity: 0.16 }));
     shadowPlane.rotation.x = -Math.PI / 2;
     shadowPlane.receiveShadow = true;
     scene.add(shadowPlane);
@@ -160,14 +120,8 @@
     const arrowHelper = new THREE.ArrowHelper(new THREE.Vector3(0, 0, 1), new THREE.Vector3(0, 0.02, 2.6), 0.7, 0x0055ff);
     scene.add(arrowHelper);
 
-    let rawModel = null;
-    let processedRoot = null;
-    let wheelGroups = [];
-    let testWheelsActive = false;
-    let texSize = 512;
-    let weldLevel = 0;
-    let targetLength = 4.85;
-    let rotationY = 0;
+    let rawModel = null, processedRoot = null, wheelGroups = [], testWheelsActive = false, texSize = 512, weldLevel = 0, targetLength = 4.85, rotationY = 0;
+
     function safeOptimizeGeometry(geom, level) {
       let g = geom.index ? geom.toNonIndexed() : geom.clone();
       if (level > 0) {
