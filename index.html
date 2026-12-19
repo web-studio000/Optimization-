@@ -17,19 +17,20 @@
     .blue:disabled { background: #99bbff; }
     input[type=range] { width: 100%; margin-top: 6px; }
   </style>
-  <script>
-    const h = String.fromCharCode(104,116,116,112,115,58,47,47) + "https://unpkg.com";
-    const im = document.createElement("script");
-    im.type = "importmap";
-    im.textContent = JSON.stringify({ imports: { "three": h + "build/three.module.js", "three/addons/": h + "examples/jsm/" } });
-    document.head.appendChild(im);
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://jsdelivr.net",
+        "three/addons/": "https://jsdelivr.net"
+      }
+    }
   </script>
 </head>
 <body>
   <div id="view"></div>
   <div class="ui">
     <div class="info">
-      <span id="st-status">Загрузка...</span>
+      <span id="st-status">Загрузка движка...</span>
       <span id="st-tris">0 тр. | 0 КБ</span>
     </div>
     <label for="f-in" class="blue">📂 Выбрать .GLB файл</label>
@@ -161,12 +162,17 @@
     };
 
     document.getElementById('f-in').onchange = (e) => {
-      if (!e.target.files[0]) return;
-      st.textContent = 'Читаю модель...';
-      new GLTFLoader().load(URL.createObjectURL(e.target.files[0]), (g) => {
-        raw = g.scene; rot = 0; lvl = 0; document.getElementById('s-lvl').value = 0;
-        build(); st.textContent = 'Модель загружена!';
-      }, undefined, () => { st.textContent = 'Ошибка файла!'; });
+      const file = e.target.files[0];
+      if (!file) return;
+      st.textContent = 'Читаю: ' + file.name;
+      const reader = new FileReader();
+      reader.onload = (ev) => {
+        new GLTFLoader().parse(ev.target.result, '', (g) => {
+          raw = g.scene; rot = 0; lvl = 0; document.getElementById('s-lvl').value = 0;
+          build(); st.textContent = 'Готово: ' + file.name;
+        }, (err) => { st.textContent = 'Ошибка GLB: ' + err.message; });
+      };
+      reader.readAsArrayBuffer(file);
     };
 
     document.getElementById('b-rot').onclick = () => { rot += Math.PI / 2; build(); };
